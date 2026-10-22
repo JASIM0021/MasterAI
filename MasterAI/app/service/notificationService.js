@@ -319,95 +319,60 @@ export const RNPushService  = {
   },
 
   // Initialize notification channels for Android
-  initializeNotificationChannels: () => {
+  initializeNotificationChannels: async () => {
+    if (Platform.OS !== 'android') return;
     try {
-      const PushNotification = require('react-native-push-notification');
-
-      // Configure PushNotification
-      PushNotification.configure({
-        // Called when a remote or local notification is opened or received
-        onNotification: function (notification) {
-          console.log('📱 PushNotification received:', notification);
-
-          // Handle action button presses
-          if (notification.action) {
-            RNPushService.handleNotificationAction(notification);
-          } else if (notification.userInteraction) {
-            // User tapped the notification
-            RNPushService.handleNotificationTap(notification);
-          }
-
-          // Required on iOS for localNotification
-          notification.finish && notification.finish();
-        },
-
-        // iOS specific
-        onRegistrationError: function(err) {
-          console.error('Push notification registration error:', err);
-        },
-
-        // Should the initial notification be popped automatically
-        popInitialNotification: true,
-
-        // Request permissions
-        requestPermissions: true,
-      });
-
-      // Create notification channels
       const channels = [
         {
-          channelId: 'default',
-          channelName: 'Default Notifications',
-          channelDescription: 'Default notifications from Master AI',
-          playSound: true,
-          soundName: 'default',
-          importance: 4,
-          vibrate: true,
+          id: 'default',
+          name: 'Default Notifications',
+          description: 'Default notifications from Master AI',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          sound: 'default',
         },
         {
-          channelId: 'post_approval',
-          channelName: 'Post Approvals',
-          channelDescription: 'Notifications for post approval requests',
-          playSound: true,
-          soundName: 'default',
-          importance: 4,
-          vibrate: true,
+          id: 'post_approval',
+          name: 'Post Approvals',
+          description: 'Notifications for post approval requests',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          sound: 'default',
         },
         {
-          channelId: 'post_status',
-          channelName: 'Post Status',
-          channelDescription: 'Notifications for post status updates',
-          playSound: true,
-          soundName: 'default',
-          importance: 3,
-          vibrate: false,
+          id: 'post_status',
+          name: 'Post Status',
+          description: 'Notifications for post status updates',
+          importance: Notifications.AndroidImportance.DEFAULT,
+          sound: 'default',
         },
         {
-          channelId: 'credit_warnings',
-          channelName: 'Credit Warnings',
-          channelDescription: 'Notifications for credit usage warnings',
-          playSound: true,
-          soundName: 'default',
-          importance: 3,
-          vibrate: false,
+          id: 'credit_warnings',
+          name: 'Credit Warnings',
+          description: 'Notifications for credit usage warnings',
+          importance: Notifications.AndroidImportance.DEFAULT,
+          sound: 'default',
         },
         {
-          channelId: 'video_generation',
-          channelName: 'Video Generation',
-          channelDescription: 'AI video generation status updates',
-          playSound: true,
-          soundName: 'default',
-          importance: 4,
-          vibrate: true,
+          id: 'video_generation',
+          name: 'Video Generation',
+          description: 'AI video generation status updates',
+          importance: Notifications.AndroidImportance.HIGH,
+          vibrationPattern: [0, 250, 250, 250],
+          sound: 'default',
         },
       ];
 
-      channels.forEach(channel => {
-        PushNotification.createChannel(
-          channel,
-          (created) => console.log(`📋 Channel '${channel.channelId}' created: ${created}`)
-        );
-      });
+      for (const channel of channels) {
+        await Notifications.setNotificationChannelAsync(channel.id, {
+          name: channel.name,
+          description: channel.description,
+          importance: channel.importance,
+          vibrationPattern: channel.vibrationPattern,
+          sound: channel.sound,
+        });
+        if (__DEV__) console.log(`📋 Channel '${channel.id}' created`);
+      }
 
       console.log('✅ Notification channels initialized');
     } catch (error) {
@@ -463,7 +428,7 @@ export const RNPushService  = {
 
     try {
       // Initialize notification channels first
-      RNPushService.initializeNotificationChannels();
+      await RNPushService.initializeNotificationChannels();
 
       const hasPermission = await RNPushService.requestPermission();
       console.log('Permission granted:', hasPermission);
@@ -493,7 +458,9 @@ export const RNPushService  = {
 
     try {
       // Initialize notification channels (fast, non-blocking)
-      RNPushService.initializeNotificationChannels();
+      RNPushService.initializeNotificationChannels().catch(err => {
+        if (__DEV__) console.log('⚠️ Notification channels setup failed:', err);
+      });
 
       // Request permission in background
       const hasPermission = await RNPushService.requestPermission();
@@ -552,7 +519,7 @@ export const RNPushService  = {
   },
 
   // Show local notification when app is in foreground
-  showLocalNotification: (remoteMessage) => {
+  showLocalNotification: async (remoteMessage) => {
     try {
       console.log('📱 Showing local notification for foreground message:', remoteMessage);
 
@@ -563,64 +530,20 @@ export const RNPushService  = {
         return;
       }
 
-      // Import notification library
-      const PushNotification = require('react-native-push-notification');
+      const channelId = data?.channelId || 'default';
+      const categoryIdentifier = data?.type === 'post_approval' ? 'post_approval' : undefined;
 
-      // Configure notification channels if not already done
-      PushNotification.createChannel(
-        {
-          channelId: data?.channelId || 'default',
-          channelName: 'Default notifications',
-          channelDescription: 'A default channel for notifications',
-          playSound: true,
-          soundName: 'default',
-          importance: 4,
-          vibrate: true,
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: notification.title || 'Master AI',
+          body: notification.body || '',
+          data: data || {},
+          categoryIdentifier,
+          sound: 'default',
+          ...(notification.imageUrl ? { attachments: [{ url: notification.imageUrl }] } : {}),
         },
-        (created) => console.log(`Notification channel created: ${created}`)
-      );
-
-      // Build notification options
-      const notificationOptions = {
-        channelId: data?.channelId || 'default',
-        title: notification.title || 'Master AI',
-        message: notification.body || '',
-        playSound: true,
-        soundName: 'default',
-        importance: 'high',
-        priority: 'high',
-        visibility: 'public',
-        autoCancel: true,
-        largeIcon: 'ic_launcher',
-        smallIcon: 'ic_notification',
-        bigText: notification.body,
-        subText: 'Master AI',
-        vibrate: true,
-        vibration: 300,
-        tag: data?.type || 'general',
-        group: 'master_ai_group',
-        userInfo: data || {},
-      };
-
-      // Add image if available
-      if (notification.imageUrl) {
-        notificationOptions.bigPictureUrl = notification.imageUrl;
-        notificationOptions.largeIconUrl = notification.imageUrl;
-        console.log('🖼️ Added image to local notification:', notification.imageUrl);
-      }
-
-      // Add action buttons if it's an approval notification
-      if (data?.type === 'post_approval') {
-        notificationOptions.actions = ['approve_and_share', 'dismiss'];
-        notificationOptions.actionText = {
-          approve_and_share: 'Approve and Share',
-          dismiss: 'Cancel'
-        };
-        console.log('🔘 Added action buttons to approval notification');
-      }
-
-      // Show the local notification
-      PushNotification.localNotification(notificationOptions);
+        trigger: null,
+      });
 
       console.log('✅ Local notification displayed successfully');
     } catch (error) {

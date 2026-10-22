@@ -10,6 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import useRewardedAd from '../../hooks/useRewardedAd';
+import { canRequestAds } from '../../service/adMobRuntime';
 
 const RewardedAdButton = ({
   source = 'profile',
@@ -96,7 +97,7 @@ const RewardedAdButton = ({
     : baseVariant;
 
   const handlePress = async () => {
-    if (disabled || isLoading) return;
+    if (disabled || isLoading || !canRequestAds()) return;
 
     setIsPressed(true);
 
@@ -230,7 +231,7 @@ const RewardedAdButton = ({
     );
   };
 
-  const isButtonDisabled = disabled || isLoading || eligibilityPending;
+  const isButtonDisabled = disabled || isLoading || eligibilityPending || !canRequestAds();
 
   const buttonStyle = [
     styles.button,

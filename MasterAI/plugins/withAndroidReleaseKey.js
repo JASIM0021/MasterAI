@@ -1,4 +1,4 @@
-const { withAppBuildGradle, withDangerousMod } = require('@expo/config-plugins');
+const { withAppBuildGradle, withDangerousMod } = require('expo/config-plugins');
 const path = require('path');
 const fs = require('fs');
 

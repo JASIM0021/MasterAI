@@ -9,7 +9,7 @@ if (!global.btoa) {
 if (!global.atob) {
   global.atob = decode;
 }
-import { LogBox, SafeAreaView, useColorScheme, Platform } from 'react-native';
+import { ActivityIndicator, LogBox, SafeAreaView, useColorScheme, Platform, View } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { Provider as PaperProvider } from 'react-native-paper';
 import React, { useContext, useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ import store from './app/features/Store.js';
 import { useDispatch } from 'react-redux';
 import { darkTheme, lightTheme } from './app/themes/index.js';
 
-import mobileAds from 'react-native-google-mobile-ads';
+import mobileAds, { AdsConsent } from 'react-native-google-mobile-ads';
 import BottomTabs from './app/screens/Tabs/bottomTabs.jsx';
 // import useCodePush from './app/CodePush/useCodePush.js';
 
@@ -34,6 +34,7 @@ import { navigationRef } from './app/navigation/navigationRef.js';
 
 // Import app open ad service
 import { getAppOpenAdService } from './app/service/appOpenAdService.js';
+import { setAdRequestsAllowed } from './app/service/adMobRuntime.js';
 
 // Show notifications when app is foregrounded
 Notifications.setNotificationHandler({
@@ -49,22 +50,57 @@ if (__DEV__) {
   require('./app/utils/authDebug.js');
 }
 
-mobileAds()
-  .initialize()
-  .then(() => {
-    console.log('AdMob initialized');
-    // Start app open ad service after AdMob is ready
-    getAppOpenAdService().initAsync();
-  })
-  .catch(e => console.warn('AdMob init failed:', e));
-
 LogBox.ignoreAllLogs();
 
 //-------------------------------------//
 export default function App() {
+  const [adsReady, setAdsReady] = useState(Platform.OS === 'web');
   const [user, setUser] = useState(null);
   const [loader, setLoader] = useState(false);
   const [token, setToken] = useState('');
+  const colorScheme = useColorScheme();
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+
+    let mounted = true;
+    const initializeAds = async () => {
+      let consentInfo;
+
+      try {
+        consentInfo = await AdsConsent.gatherConsent();
+      } catch (consentError) {
+        console.warn('[AdMob] Consent update failed:', consentError?.message || consentError);
+        try {
+          // UMP can still retain permission from an earlier successful session.
+          consentInfo = await AdsConsent.getConsentInfo();
+        } catch (statusError) {
+          console.warn('[AdMob] Could not read consent status:', statusError?.message || statusError);
+        }
+      }
+
+      if (consentInfo?.canRequestAds) {
+        try {
+          await mobileAds().initialize();
+          setAdRequestsAllowed(true);
+          getAppOpenAdService().initAsync();
+          console.log('[AdMob] Initialized; ads may be requested.');
+        } catch (error) {
+          console.warn('[AdMob] Initialization failed:', error?.message || error);
+        }
+      } else {
+        setAdRequestsAllowed(false);
+        console.info('[AdMob] Ads are not requested because consent is unavailable.');
+      }
+
+      if (mounted) setAdsReady(true);
+    };
+
+    initializeAds();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     // Register notification categories (action buttons) before any notification fires
@@ -97,7 +133,16 @@ export default function App() {
     };
   }, []);
 
-  const colorScheme = useColorScheme();
+  if (!adsReady) {
+    return (
+      <SafeAreaProvider>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+          <ActivityIndicator size="large" color="#007AFF" />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   return (
     // <GestureHandlerRootView style={{ flex: 1 }}>

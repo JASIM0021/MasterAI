@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-na
 import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { COLORS, sharedStyles } from './SmartToolsStyles';
 import { getAdUnit } from '../../config/admobConfig';
+import { canRequestAds } from '../../service/adMobRuntime';
 import { isUnlocked, watchAdToUnlock } from '../../utils/smartToolsUnlock';
 
 /**
@@ -40,7 +41,7 @@ const ResultAdFooter = ({ rewardLabel = 'Unlock unlimited use & no watermark for
 
   return (
     <View style={{ marginTop: 8 }}>
-      {!unlocked && (
+      {canRequestAds() && !unlocked && (
         <TouchableOpacity
           style={[sharedStyles.outlineBtn, busy && sharedStyles.disabled]}
           onPress={watch}
@@ -53,12 +54,15 @@ const ResultAdFooter = ({ rewardLabel = 'Unlock unlimited use & no watermark for
           )}
         </TouchableOpacity>
       )}
-      {bannerUnit && !bannerFailed && (
+      {canRequestAds() && bannerUnit && !bannerFailed && (
         <View style={{ alignItems: 'center', marginTop: 12 }}>
           <BannerAd
             unitId={bannerUnit}
             size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-            onAdFailedToLoad={() => setBannerFailed(true)}
+            onAdFailedToLoad={error => {
+              setBannerFailed(true);
+              console.warn(`[AdMob] Smart tools banner load failed (${error?.code || 'unknown'}):`, error?.message || error);
+            }}
           />
         </View>
       )}

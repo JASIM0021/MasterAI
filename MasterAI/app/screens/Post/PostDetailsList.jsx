@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -21,7 +21,7 @@ import {
 import Header from '../../Components/header/Header';
 import * as Clipboard from 'expo-clipboard';
 import { responsiveWidth, responsiveHeight } from '../../themes';
-import { useInterstitialAd } from 'react-native-google-mobile-ads';
+import useInterstitialAd from '../../hooks/useInterstitialAd';
 import Share from 'react-native-share';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -32,6 +32,7 @@ const { width } = Dimensions.get('window');
 
 const PostDetailsList = ({ route }) => {
   const theme = useTheme();
+  const interstitialShownRef = useRef(false);
   const [snackbarVisible, setSnackbarVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState('');
 
@@ -151,26 +152,15 @@ const PostDetailsList = ({ route }) => {
     }
   };
 
-  const {
-    load,
-    show,
-    error,
-    isLoaded,
-    isClicked,
-    isClosed,
-    isOpened,
-    revenue,
-  } = useInterstitialAd('ca-app-pub-4304822949261068/9793325693');
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { showAd, isLoaded } = useInterstitialAd();
 
   useEffect(() => {
-    if (isLoaded) {
+    if (isLoaded && !interstitialShownRef.current) {
+      interstitialShownRef.current = true;
       console.log(`${Platform.OS} interstitial ad loaded`);
-      show();
+      showAd();
     }
-  }, [isLoaded]);
+  }, [isLoaded, showAd]);
 
   const [isReportModalVisible, setReportModalVisible] = useState(false);
   const [currentPostId, setCurrentPostId] = useState(null);

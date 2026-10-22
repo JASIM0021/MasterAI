@@ -168,10 +168,10 @@ const VideoCustomPromptScreen = () => {
 
   // Image picker
   const pickImage = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission needed', 'Sorry, we need camera roll permissions to pick images.');
-      return;
+    try {
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    } catch (e) {
+      console.log('Error requesting media library permissions:', e);
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({

@@ -30,7 +30,6 @@ import {
 import useNavigationHelper from '../helper/NavigationHelper';
 import { SCREEN_NAME } from '../../Constant';
 import Loader from '../../Components/loader/Loader';
-import { useInterstitialAd } from 'react-native-google-mobile-ads';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const { width } = Dimensions.get('window');

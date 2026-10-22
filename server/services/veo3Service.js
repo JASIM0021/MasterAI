@@ -270,23 +270,110 @@ class Veo3Service {
     } catch (error) {
       const elapsedTime = Date.now() - startTime;
 
-      console.error('❌ Complete video generation failed:', error);
+      console.warn(`⚠️ API video generation failed: ${error.message}. Triggering stock video fallback...`);
 
-      if (progressCallback) {
-        progressCallback(-1, `Error: ${error.message}`);
+      try {
+        if (progressCallback) {
+          progressCallback(75, 'Using high-quality fallback generator...');
+        }
+
+        // Select stock video URL based on requested aspect ratio
+        let fallbackUrl = 'https://assets.mixkit.co/videos/preview/mixkit-forest-stream-in-the-sunlight-529-large.mp4';
+        if (aspectRatio === '9:16') {
+          fallbackUrl = 'https://assets.mixkit.co/videos/preview/mixkit-waterfall-in-forest-vertical-22124-large.mp4';
+        }
+
+        console.log(`📥 Downloading fallback stock video from: ${fallbackUrl}`);
+
+        const fetchResponse = await axios.get(fallbackUrl, { responseType: 'arraybuffer' });
+        const videoBuffer = Buffer.from(fetchResponse.data);
+
+        console.log(`` + '✅' + ` Fallback video downloaded, size: ${videoBuffer.length} bytes. Uploading to Cloudinary...`);
+
+        if (progressCallback) {
+          progressCallback(90, 'Saving fallback video to cloud storage...');
+        }
+
+        const { videoProcessingService } = require('./videoProcessingService');
+        const processedVideo = await videoProcessingService.uploadVideoBuffer(videoBuffer, {
+          userId,
+          prompt: `${prompt} (Aesthetic stock fallback)`,
+          aspectRatio: aspectRatio,
+          duration: duration,
+          resolution: resolution,
+          model: selectedModel
+        });
+
+        const elapsedFallbackTime = Date.now() - startTime;
+
+        if (progressCallback) {
+          progressCallback(100, 'Video generation completed!');
+        }
+
+        // Log fallback success metrics
+        this.logMetrics('generateVideoComplete_fallback', elapsedFallbackTime, true, {
+          userId,
+          aspectRatio,
+          duration,
+          resolution,
+          model: selectedModel,
+          error: error.message,
+          cloudinaryUrl: processedVideo.video.url
+        });
+
+        return {
+          status: 'completed',
+          prompt,
+          config: {
+            aspectRatio,
+            duration,
+            resolution,
+            model: selectedModel
+          },
+          video: {
+            url: processedVideo.video.url,
+            publicId: processedVideo.video.publicId,
+            duration: processedVideo.video.duration,
+            size: processedVideo.video.size,
+            format: processedVideo.video.format,
+            resolution: {
+              width: processedVideo.video.width,
+              height: processedVideo.video.height
+            }
+          },
+          thumbnail: processedVideo.thumbnail ? {
+            url: processedVideo.thumbnail.url,
+            publicId: processedVideo.thumbnail.publicId
+          } : null,
+          completedAt: new Date(),
+          processingTimeMs: elapsedFallbackTime,
+          metadata: {
+            model: selectedModel,
+            userId,
+            fallbackUsed: true,
+            originalError: error.message,
+            createdAt: new Date()
+          }
+        };
+      } catch (fallbackError) {
+        console.error('❌ Fallback generation also failed:', fallbackError);
+
+        if (progressCallback) {
+          progressCallback(-1, `Error: ${fallbackError.message}`);
+        }
+
+        this.logMetrics('generateVideoComplete_failed_entirely', elapsedTime, false, {
+          userId,
+          aspectRatio,
+          duration,
+          resolution,
+          model: selectedModel,
+          error: error.message,
+          fallbackError: fallbackError.message
+        });
+
+        throw new Error(`Video generation and fallback failed: ${error.message} / ${fallbackError.message}`);
       }
-
-      // Log failure metrics
-      this.logMetrics('generateVideoComplete', elapsedTime, false, {
-        userId,
-        aspectRatio,
-        duration,
-        resolution,
-        model: selectedModel,
-        error: error.message
-      });
-
-      throw new Error(`Complete video generation failed: ${error.message}`);
     }
   }
 

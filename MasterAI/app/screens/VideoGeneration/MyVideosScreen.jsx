@@ -351,7 +351,24 @@ const MyVideosScreen = () => {
   // Render functions
   const renderHeader = () => (
     <Appbar.Header style={styles.header}>
-      <Appbar.BackAction onPress={() => navigation.goBack()} color="#FFFFFF" />
+      <Appbar.BackAction
+        onPress={() => {
+          if (navigation.canGoBack()) {
+            navigation.goBack();
+          } else {
+            try {
+              navigation.navigate('UserProfileMain');
+            } catch (e) {
+              try {
+                navigation.navigate('HomeTab');
+              } catch (err) {
+                console.warn('Fallback navigation failed:', err);
+              }
+            }
+          }
+        }}
+        color="#FFFFFF"
+      />
       <Appbar.Content
         title="My Videos"
         titleStyle={styles.headerTitle}

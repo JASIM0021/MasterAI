@@ -6,18 +6,18 @@ import tokenManager from '../../utils/tokenManager';
 // let url = "https://android-manager.onrender.com";
 // let url=" https://liberal-salmon-enormously.ngrok-free.app"
 // let url=
-export let IP_ADDRESS = '172.16.1.203'
- let url = {
+export let IP_ADDRESS = '172.16.0.105'
+let url = {
   // http://192.168.114.113
 
-  url_dev: Platform.OS == "web" ? "http://localhost:3000/api/" : `http://${IP_ADDRESS}:3000/api/`,
-  url_prod: 'https://masteraiapi.todayintech.in/api/'
+  url_dev: Platform.OS == "web" ? "http://localhost:3002/api/" : `http://${IP_ADDRESS}:3002/api/`,
+  url_prod: 'https://masterai-api.todayintech.in/api/'
 };
 
- export let API_URL = url[__DEV__ ? 'url_dev' : 'url_prod'];
+export let API_URL = url[__DEV__ ? 'url_dev' : 'url_prod'];
 
 
- const globalApiSlice = createApi({
+const globalApiSlice = createApi({
   reducerPath: 'erm',
   baseQuery: fetchBaseQuery({
     baseUrl: API_URL,

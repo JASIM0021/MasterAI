@@ -4,10 +4,10 @@
 import { AppState } from 'react-native';
 import {
   AppOpenAd,
-  AdEventType,
-  TestIds
+  AdEventType
 } from 'react-native-google-mobile-ads';
 import { APP_OPEN_AD_UNIT, AD_CONFIG, isDevelopment } from '../config/admobConfig';
+import { canRequestAds } from './adMobRuntime';
 
 class AppOpenAdService {
   constructor() {
@@ -17,6 +17,8 @@ class AppOpenAdService {
     this.loadTime = 0;
     this.appStateSubscription = null;
     this.currentAppState = AppState.currentState;
+    this.retryAttempt = 0;
+    this.retryTimeout = null;
 
     // Callbacks
     this.onAdLoaded = null;
@@ -71,7 +73,7 @@ class AppOpenAdService {
       console.log('AppOpenAdService: App state changed from', this.currentAppState, 'to', nextAppState);
 
       // Show ad when app becomes active from any previous state
-      if (nextAppState === 'active' && (AD_CONFIG.appOpen.showOnEveryLaunch || AD_CONFIG.appOpen.showOnEveryForeground)) {
+      if (nextAppState === 'active' && AD_CONFIG.appOpen.showOnEveryForeground) {
         console.log('AppOpenAdService: App became active, showing ad if available');
         // Add a configurable delay to ensure the app is fully active
         setTimeout(() => {
@@ -87,6 +89,11 @@ class AppOpenAdService {
   }
 
   loadAd() {
+    if (!canRequestAds()) return;
+    if (this.retryTimeout) {
+      clearTimeout(this.retryTimeout);
+      this.retryTimeout = null;
+    }
     if (this.isLoadingAd || this.isAdAvailable()) {
       console.log('AppOpenAdService: Ad already loading or available');
       return;
@@ -107,18 +114,24 @@ class AppOpenAdService {
           console.log('AppOpenAdService: Ad loaded successfully');
           this.isLoadingAd = false;
           this.loadTime = Date.now();
+          this.retryAttempt = 0;
           if (this.onAdLoaded) this.onAdLoaded();
           break;
 
         case AdEventType.ERROR:
-          console.log('AppOpenAdService: Ad failed to load:', payload?.message);
+          console.warn(`[AdMob] App-open load failed (${payload?.code || 'unknown'}):`, payload?.message || payload);
           this.isLoadingAd = false;
+          this.appOpenAd = null;
           if (this.onAdFailedToLoad) this.onAdFailedToLoad(payload);
-          // Retry loading after a shorter delay for better availability
-          setTimeout(() => {
-            console.log('AppOpenAdService: Retrying ad load after error');
-            this.loadAd();
-          }, 3000); // Reduced from 5000 to 3000ms
+          // Bound retries so a no-fill period does not generate continuous requests.
+          if (this.retryAttempt < AD_CONFIG.general.maxRetryAttempts) {
+            const delay = Math.min(120000, 30000 * (2 ** this.retryAttempt));
+            this.retryAttempt += 1;
+            this.retryTimeout = setTimeout(() => {
+              this.retryTimeout = null;
+              this.loadAd();
+            }, delay);
+          }
           break;
 
         case AdEventType.OPENED:
@@ -133,6 +146,7 @@ class AppOpenAdService {
           if (this.onAdDismissed) this.onAdDismissed();
           // Immediately load a new ad for the next opportunity
           setTimeout(() => {
+            this.retryAttempt = 0;
             this.loadAd();
           }, 500); // Short delay before loading next ad
           break;
@@ -154,7 +168,16 @@ class AppOpenAdService {
       if (this.isLoadingAd) {
         console.log('AppOpenAdService: Ad loading timeout');
         this.isLoadingAd = false;
+        this.appOpenAd = null;
         if (this.onAdFailedToLoad) this.onAdFailedToLoad({ message: 'Loading timeout' });
+        if (this.retryAttempt < AD_CONFIG.general.maxRetryAttempts) {
+          const delay = Math.min(120000, 30000 * (2 ** this.retryAttempt));
+          this.retryAttempt += 1;
+          this.retryTimeout = setTimeout(() => {
+            this.retryTimeout = null;
+            this.loadAd();
+          }, delay);
+        }
       }
     }, AD_CONFIG.appOpen.loadTimeout);
   }
@@ -173,6 +196,7 @@ class AppOpenAdService {
   }
 
   async showAdIfAvailable() {
+    if (!canRequestAds()) return false;
     console.log('AppOpenAdService: showAdIfAvailable called', {
       isAdAvailable: this.isAdAvailable(),
       isLoadingAd: this.isLoadingAd,

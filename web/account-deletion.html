@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b1020"><meta name="description" content="Request deletion of your Master AI account and associated data."><title>Account Deletion — Master AI</title><link rel="icon" type="image/png" href="/assets/app-icon.png"><link rel="stylesheet" href="/styles.css"></head>
+<body>
+  <header class="site-header"><a class="brand" href="/"><img src="/assets/app-icon.png" alt=""><span>Master <b>AI</b></span></a><nav aria-label="Main navigation"><a href="/">Home</a><a href="/privacy.html">Privacy</a><a class="nav-cta" href="/support.html">Support</a></nav></header>
+  <main class="legal wrap deletion-page">
+    <div class="legal-heading"><p class="eyebrow">YOUR ACCOUNT, YOUR CHOICE</p><h1>Request account deletion</h1><p>Use this form to ask us to delete your Master AI account and associated personal data. You do not need to sign in to submit a request.</p></div>
+    <aside class="notice"><strong>What happens next?</strong><p>We’ll use the email you provide to locate the account and may contact you to verify ownership. After verification, we’ll process the request within 30 days. Some transaction or security records may be retained where required by law.</p></aside>
+    <form class="request-form" name="account-deletion" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/request-received.html">
+      <input type="hidden" name="form-name" value="account-deletion">
+      <p class="hidden-field"><label>Do not fill this out: <input name="bot-field"></label></p>
+      <label for="account-email">Email address used in Master AI <span>*</span></label><input id="account-email" name="account-email" type="email" autocomplete="email" required>
+      <label for="account-name">Name on the account (optional)</label><input id="account-name" name="account-name" type="text" autocomplete="name">
+      <label for="request-details">Anything else that helps us identify the account (optional)</label><textarea id="request-details" name="request-details" rows="4" maxlength="1000" placeholder="Do not include passwords, verification codes, or payment card details."></textarea>
+      <label class="check-label"><input type="checkbox" name="confirm-request" value="yes" required><span>I am requesting deletion of my Master AI account and associated personal data.</span></label>
+      <p class="form-disclosure">This form is hosted by Netlify. We use the details only to verify and process your request. See our <a href="/privacy.html">Privacy Policy</a>.</p>
+      <button class="button button-primary" type="submit">Send deletion request <span>→</span></button>
+    </form>
+    <p class="alternate-contact">Prefer email? Contact <a href="mailto:maasterrai@gmail.com?subject=Master%20AI%20account%20deletion">maasterrai@gmail.com</a> with the subject “Master AI account deletion.”</p>
+  </main>
+  <footer class="site-footer"><div class="footer-bottom wrap"><span>© <span id="year">2026</span> Master AI</span><div><a href="/">Home</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a></div><a href="mailto:maasterrai@gmail.com">maasterrai@gmail.com</a></div></footer><script src="/site.js" defer></script>
+</body>
+</html>

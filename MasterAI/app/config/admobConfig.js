@@ -4,19 +4,22 @@
 // Test Ad Unit IDs (for development)
 const TEST_AD_UNITS = {
   banner: 'ca-app-pub-3940256099942544/6300978111',
+  voiceBanner: 'ca-app-pub-3940256099942544/6300978111',
+  mcqBanner: 'ca-app-pub-3940256099942544/6300978111',
   appOpen: 'ca-app-pub-3940256099942544/5575463023',
   interstitial: 'ca-app-pub-3940256099942544/1033173712',
   rewarded: 'ca-app-pub-3940256099942544/5224354917',
   rewardedInterstitial: 'ca-app-pub-3940256099942544/5354046379'
 };
-// ca - app - pub - 4304822949261068~8870208991 
 // Production Ad Unit IDs
 const PRODUCTION_AD_UNITS = {
-  banner: 'ca-app-pub-4304822949261068/4233877253',
-  appOpen: 'ca-app-pub-4304822949261068/2074760924', // TODO: Replace with actual app open ad unit
-  interstitial: 'ca-app-pub-4304822949261068/6449120206', // TODO: Add if needed
-  rewarded: 'ca-app-pub-4304822949261068/5035966188', // TODO: Add if needed
-  rewardedInterstitial: 'ca-app-pub-4304822949261068/1444205530' // TODO: Add if needed
+  banner: 'ca-app-pub-4304822949261068/2414512635',
+  voiceBanner: 'ca-app-pub-4304822949261068/9094260535',
+  mcqBanner: 'ca-app-pub-4304822949261068/4233877253',
+  appOpen: 'ca-app-pub-4304822949261068/2074760924',
+  interstitial: 'ca-app-pub-4304822949261068/6449120206',
+  rewarded: 'ca-app-pub-4304822949261068/5035966188',
+  rewardedInterstitial: 'ca-app-pub-4304822949261068/1444205530',
 };
 
 // App IDs
@@ -42,6 +45,8 @@ export const isDevelopment = () => __DEV__;
 // Export individual configurations
 export const AD_UNITS = getAdUnits();
 export const BANNER_AD_UNIT = getAdUnit('banner');
+export const VOICE_BANNER_AD_UNIT = getAdUnit('voiceBanner');
+export const MCQ_BANNER_AD_UNIT = getAdUnit('mcqBanner');
 export const APP_OPEN_AD_UNIT = getAdUnit('appOpen');
 export const INTERSTITIAL_AD_UNIT = getAdUnit('interstitial');
 export const REWARDED_AD_UNIT = getAdUnit('rewarded');
@@ -56,7 +61,7 @@ export const AD_CONFIG = {
     // Show app open ad on every app launch
     showOnEveryLaunch: true,
     // Show ad on every app state change to active
-    showOnEveryForeground: true,
+    showOnEveryForeground: false,
     // Timeout for loading app open ad (milliseconds)
     loadTimeout: 8000,
     // Maximum time to show loading screen while waiting for ad
@@ -86,6 +91,8 @@ export default {
   isDevelopment,
   AD_UNITS,
   BANNER_AD_UNIT,
+  VOICE_BANNER_AD_UNIT,
+  MCQ_BANNER_AD_UNIT,
   APP_OPEN_AD_UNIT,
   INTERSTITIAL_AD_UNIT,
   REWARDED_AD_UNIT,

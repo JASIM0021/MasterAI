@@ -2,9 +2,7 @@ import * as React from 'react';
 import { BottomNavigation, Text } from 'react-native-paper';
 import AuthNavigation from '../../Navigations/AuthNavigation';
 import SocialAutomateNavigation from '../../Navigations/SocialAutomateNavigation';
-import Guardian from '../Guardian/Guardian';
-import GuardianScreen from '../Guardian/GuardianScreen';
-import UserProfile from '../Profile/UserProfile';
+import ProfileNavigation from '../../Navigations/ProfileNavigation';
 import TabComponent from './CustomTabs';
 import { getFCMToken, registerAppWithFCM } from '../../service/notificationService';
 import { useRegisterNotificationMutation } from '../../features/api/creditsApiSlice';
@@ -75,7 +73,7 @@ const BottomTabs = () => {
       title: 'Profile',
       activeIcon: 'account',
       inactiveIcon: 'account-outline',
-      component: UserProfile,
+      component: ProfileNavigation,
     },
   ];
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
 import { INTERSTITIAL_AD_UNIT } from '../config/admobConfig';
+import { canRequestAds } from '../service/adMobRuntime';
 
 /**
  * useInterstitialAd — loads an interstitial ad and exposes showAd().
@@ -15,6 +16,7 @@ const useInterstitialAd = () => {
   const adRef = useRef(null);
   const loadedRef = useRef(false);
   const listenersRef = useRef([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   const cleanup = () => {
     listenersRef.current.forEach(unsub => unsub?.());
@@ -25,16 +27,21 @@ const useInterstitialAd = () => {
 
   const loadAd = useCallback(() => {
     cleanup();
+    setIsLoaded(false);
+    if (!canRequestAds()) return;
     const ad = InterstitialAd.createForAdRequest(INTERSTITIAL_AD_UNIT);
     adRef.current = ad;
 
     listenersRef.current.push(
       ad.addAdEventListener(AdEventType.LOADED, () => {
         loadedRef.current = true;
+        setIsLoaded(true);
         if (__DEV__) console.log('[InterstitialAd] loaded');
       }),
-      ad.addAdEventListener(AdEventType.ERROR, () => {
+      ad.addAdEventListener(AdEventType.ERROR, error => {
         loadedRef.current = false;
+        setIsLoaded(false);
+        console.warn(`[AdMob] Interstitial load failed (${error?.code || 'unknown'}):`, error?.message || error);
       }),
     );
 
@@ -71,7 +78,7 @@ const useInterstitialAd = () => {
     });
   }, [loadAd]);
 
-  return { showAd, isLoaded: loadedRef.current };
+  return { showAd, isLoaded };
 };
 
 export default useInterstitialAd;

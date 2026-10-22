@@ -17,7 +17,15 @@ class JsonTemplateService {
       const data = await fs.readFile(this.templatesPath, 'utf8');
       const parsed = JSON.parse(data);
 
-      this.templates = parsed.templates;
+      this.templates = (parsed.templates || []).map(template => {
+        if (template && typeof template.thumbnail === 'string') {
+          return {
+            ...template,
+            thumbnail: { url: template.thumbnail }
+          };
+        }
+        return template;
+      });
       this.categories = parsed.categories;
 
       console.log(`📚 Loaded ${this.templates.length} templates and ${this.categories.length} categories from JSON`);

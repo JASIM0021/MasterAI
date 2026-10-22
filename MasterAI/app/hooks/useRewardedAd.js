@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Platform } from 'react-native';
-import { RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { AdEventType, RewardedAd, RewardedInterstitialAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import {
   startAdSession,
   updateAdSessionStatus,
@@ -24,6 +24,7 @@ import {
   useCheckAdEligibilityQuery,
 } from '../features/api/creditsApiSlice';
 import { getAdUnit } from '../config/admobConfig';
+import { canRequestAds } from '../service/adMobRuntime';
 
 const useRewardedAd = () => {
   const dispatch = useDispatch();
@@ -60,8 +61,10 @@ const useRewardedAd = () => {
   // Initialize rewarded ad
   const initializeAd = useCallback(async (adType = 'rewarded') => {
     try {
+      if (!canRequestAds()) throw new Error('Ads are unavailable until consent allows ad requests.');
       const adUnitId = getAdUnitId(adType);
-      const ad = RewardedAd.createForAdRequest(adUnitId);
+      const AdClass = adType === 'rewarded_interstitial' ? RewardedInterstitialAd : RewardedAd;
+      const ad = AdClass.createForAdRequest(adUnitId);
 
       // Set up event listeners
       const unsubscribeLoaded = ad.addAdEventListener(RewardedAdEventType.LOADED, () => {
@@ -72,13 +75,13 @@ const useRewardedAd = () => {
       });
 
       const unsubscribeFailedToLoad = ad.addAdEventListener(
-        RewardedAdEventType.FAILED_TO_LOAD_EVENT,
+        AdEventType.ERROR,
         (error) => {
           adLoadedRef.current = false;
           adErrorRef.current = error;
           setAdLoaded(false);
           setAdError(error);
-          console.error('Ad failed to load:', error);
+          console.warn(`[AdMob] ${adType} load failed (${error?.code || 'unknown'}):`, error?.message || error);
         }
       );
 
@@ -204,7 +207,11 @@ const useRewardedAd = () => {
 
   // Watch ad function
   const watchAd = useCallback(async (source = 'unknown', options = {}) => {
+    let activeSessionId = null;
     try {
+      if (!canRequestAds()) {
+        return { success: false, message: 'Ads are unavailable right now. Please try again later.' };
+      }
       // Check eligibility first
       const eligibilityResult = await checkEligibility();
       if (!eligibilityResult.isEligible) {
@@ -232,6 +239,7 @@ const useRewardedAd = () => {
       }
 
       const sessionId = sessionResponse.sessionId;
+      activeSessionId = sessionId;
 
       // Start session in Redux
       dispatch(startAdSession({
@@ -321,14 +329,20 @@ const useRewardedAd = () => {
           watchDuration = Date.now() - watchStartTime;
         }
       );
+      const openedListener = ad.addAdEventListener(AdEventType.OPENED, () => {
+        options.onAdOpened?.();
+      });
 
       try {
         await ad.show();
 
-        // Wait for ad to be closed
-        while (!adWasClosed) {
+        // Avoid leaving a rewarded session pending forever if the SDK misses a close event.
+        const closeWaitStart = Date.now();
+        const closeTimeout = 5 * 60 * 1000;
+        while (!adWasClosed && Date.now() - closeWaitStart < closeTimeout) {
           await new Promise(resolve => setTimeout(resolve, 100));
         }
+        if (!adWasClosed) throw new Error('Ad close event timed out');
 
         // Calculate completion rate based on whether reward was earned
         const completionRate = adEarnedReward ? 100 : Math.max(0, (watchDuration / 30000) * 100);
@@ -336,11 +350,13 @@ const useRewardedAd = () => {
         // Clean up listeners
         earnedListener();
         closedListener();
+        openedListener();
 
       } catch (showError) {
         // Clean up listeners if ad.show() fails
         earnedListener();
         closedListener();
+        openedListener();
         throw showError;
       }
 
@@ -353,6 +369,7 @@ const useRewardedAd = () => {
         earnedReward: adEarnedReward,
         completionRate,
       }).unwrap();
+      activeSessionId = null;
 
       if (completionResponse.success && completionResponse.qualifiesForReward) {
         dispatch(completeAdSession({
@@ -385,17 +402,21 @@ const useRewardedAd = () => {
         };
       }
     } catch (error) {
-      console.error('watchAd error:', error);
+      console.warn('[AdMob] watchAd failed:', error?.message || error);
 
-      if (currentSession) {
-        await failAdSessionApi({
-          sessionId: currentSession.sessionId,
-          errorCode: 'WATCH_AD_ERROR',
-          errorMessage: error.message || 'Unknown error occurred',
-        });
+      if (activeSessionId) {
+        try {
+          await failAdSessionApi({
+            sessionId: activeSessionId,
+            errorCode: 'WATCH_AD_ERROR',
+            errorMessage: error.message || 'Unknown error occurred',
+          }).unwrap();
+        } catch (failError) {
+          console.warn('[AdMob] Could not record failed ad session:', failError?.message || failError);
+        }
 
         dispatch(failAdSession({
-          sessionId: currentSession.sessionId,
+          sessionId: activeSessionId,
           error: {
             code: 'WATCH_AD_ERROR',
             message: error.message || 'Unknown error occurred',

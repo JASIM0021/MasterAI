@@ -264,6 +264,7 @@ const AIImageGenerationProtected = () => {
           id: Date.now().toString(),
           prompt: fullPrompt,
           image: response.image,
+          url: response.image,
           style: selectedStyle || 'default',
         };
 

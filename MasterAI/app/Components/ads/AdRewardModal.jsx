@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { useRewardedAd } from '../../hooks/useRewardedAd';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -28,30 +27,16 @@ const AdRewardModal = ({
 }) => {
   const {
     watchAd,
-    initializeAd,
-    checkEligibility,
-    cancelAdSession,
-    isLoading,
-    sessionId,
-    currentSession,
-    adLoaded,
-    adError,
-    eligibility,
     creditsPerAd
   } = useRewardedAd();
 
   const [adState, setAdState] = useState('preparing'); // preparing, loading, playing, completed, failed
-  const [progress, setProgress] = useState(0);
-  const [timeRemaining, setTimeRemaining] = useState(30);
-  const [showCloseButton, setShowCloseButton] = useState(false);
-  const [rewardEarned, setRewardEarned] = useState(false);
   const [adResult, setAdResult] = useState(null);
-  const [currentAd, setCurrentAd] = useState(null);
+  const isWatchingRef = useRef(false);
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
-  const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
@@ -78,202 +63,47 @@ const AdRewardModal = ({
     }
   }, [visible]);
 
-  useEffect(() => {
-    let interval;
-    if (adState === 'playing' && timeRemaining > 0) {
-      interval = setInterval(() => {
-        setTimeRemaining(prev => {
-          const newTime = prev - 1;
-          const newProgress = Math.max(0, (30 - newTime) / 30);
-          setProgress(newProgress);
-
-          // Animate progress
-          Animated.timing(progressAnim, {
-            toValue: newProgress,
-            duration: 1000,
-            useNativeDriver: false,
-          }).start();
-
-          // Show close button after 80% completion
-          if (newProgress >= 0.8 && !showCloseButton) {
-            setShowCloseButton(true);
-          }
-
-          if (newTime <= 0) {
-            handleAdCompleted();
-          }
-
-          return newTime;
-        });
-      }, 1000);
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [adState, timeRemaining, showCloseButton]);
-
   const resetModalState = () => {
     setAdState('preparing');
-    setProgress(0);
-    setTimeRemaining(30);
-    setShowCloseButton(false);
-    setRewardEarned(false);
+    setAdResult(null);
+    isWatchingRef.current = false;
     fadeAnim.setValue(0);
     scaleAnim.setValue(0.8);
-    progressAnim.setValue(0);
   };
 
   const initializeAdWatch = async () => {
+    if (isWatchingRef.current) return;
+    isWatchingRef.current = true;
     try {
       setAdState('loading');
-
-      // Check eligibility first
-      const eligibilityResult = await checkEligibility();
-      if (!eligibilityResult.isEligible) {
-        setAdState('failed');
-        onAdFailed?.({ reason: eligibilityResult.reason });
-        return;
-      }
-
-      // Initialize real AdMob ad
-      const ad = await initializeAd('rewarded');
-      setCurrentAd(ad);
-
-      // Set up real ad event listeners
-      const unsubscribeEarned = ad.addAdEventListener(
-        RewardedAdEventType.EARNED_REWARD,
-        (reward) => {
-          setRewardEarned(true);
-          console.log('User earned reward:', reward);
-        }
-      );
-
-      const unsubscribeOpened = ad.addAdEventListener(
-        RewardedAdEventType.OPENED,
-        () => {
-          setAdState('playing');
-          // Start the progress timer when ad actually opens
-          setTimeRemaining(30);
-        }
-      );
-
-      const unsubscribeClosed = ad.addAdEventListener(
-        RewardedAdEventType.CLOSED,
-        () => {
-          // Ad was closed, handle completion or early exit
-          handleAdClosed();
-        }
-      );
-
-      // Store cleanup functions
-      ad._modalUnsubscribes = [unsubscribeEarned, unsubscribeOpened, unsubscribeClosed];
-
-      // Show the ad immediately once loaded
-      if (adLoaded) {
-        await ad.show();
-      }
-
-    } catch (error) {
-      console.error('Failed to initialize ad:', error);
-      setAdState('failed');
-      onAdFailed?.(error);
-    }
-  };
-
-  const handleAdClosed = async () => {
-    try {
-      // Cleanup ad event listeners
-      if (currentAd && currentAd._modalUnsubscribes) {
-        currentAd._modalUnsubscribes.forEach(unsubscribe => unsubscribe());
-      }
-
-      if (rewardEarned) {
-        // User completed the ad and earned reward
-        handleAdCompleted();
-      } else {
-        // User closed ad early or ad failed
-        setAdState('failed');
-        onAdFailed?.({ reason: 'Ad was closed before completion' });
-      }
-    } catch (error) {
-      console.error('Error handling ad close:', error);
-      setAdState('failed');
-      onAdFailed?.(error);
-    }
-  };
-
-  const handleAdCompleted = async () => {
-    try {
-      setAdState('completed');
-
-      // Use the actual watchAd API to complete the session and award credits
       const result = await watchAd(source, {
-        watchDuration: 30 - timeRemaining,
-        completed: true,
-        adType: 'rewarded'
+        adType: 'rewarded',
+        onAdOpened: () => setAdState('playing'),
       });
-
       setAdResult(result);
-
-      if (result.success && result.creditsAwarded > 0) {
+      if (result.success && result.qualifiesForReward && result.creditsAwarded > 0) {
+        setAdState('completed');
         onAdCompleted?.(result);
-
-        // Show success animation
         Animated.sequence([
-          Animated.timing(scaleAnim, {
-            toValue: 1.1,
-            duration: 200,
-            useNativeDriver: true,
-          }),
-          Animated.timing(scaleAnim, {
-            toValue: 1,
-            duration: 200,
-            useNativeDriver: true,
-          }),
+          Animated.timing(scaleAnim, { toValue: 1.1, duration: 200, useNativeDriver: true }),
+          Animated.timing(scaleAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
         ]).start();
-
-        // Auto close after showing success
-        setTimeout(() => {
-          handleClose();
-        }, 3000);
       } else {
         setAdState('failed');
         onAdFailed?.(result);
       }
     } catch (error) {
-      console.error('Failed to complete ad:', error);
+      console.error('Failed to initialize ad:', error);
       setAdState('failed');
       onAdFailed?.(error);
+    } finally {
+      isWatchingRef.current = false;
     }
   };
 
   const handleClose = async () => {
-    if (adState === 'playing' && !showCloseButton) {
-      Alert.alert(
-        'Close Ad?',
-        'You need to watch the entire ad to earn credits. Are you sure you want to close?',
-        [
-          { text: 'Continue Watching', style: 'cancel' },
-          {
-            text: 'Close',
-            style: 'destructive',
-            onPress: async () => {
-              // Cancel the ad session with the backend
-              await cancelAdSession();
-              setAdState('failed');
-              onAdFailed?.({ reason: 'User closed ad early' });
-
-              // Clean up any ad listeners
-              if (currentAd && currentAd._modalUnsubscribes) {
-                currentAd._modalUnsubscribes.forEach(unsubscribe => unsubscribe());
-              }
-
-              closeModal();
-            }
-          }
-        ]
-      );
+    if (isWatchingRef.current) {
+      Alert.alert('Ad in progress', 'Finish or close the ad before returning.');
       return;
     }
 
@@ -319,21 +149,6 @@ const AdRewardModal = ({
       <Text style={styles.stateDescription}>
         Please wait while we load your rewarded video
       </Text>
-      <View style={styles.loadingProgress}>
-        <View style={styles.loadingBar}>
-          <Animated.View
-            style={[
-              styles.loadingFill,
-              {
-                width: progressAnim.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ['0%', '100%'],
-                }),
-              },
-            ]}
-          />
-        </View>
-      </View>
     </View>
   );
 

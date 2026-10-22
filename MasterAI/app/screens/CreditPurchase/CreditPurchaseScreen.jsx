@@ -7,7 +7,8 @@ import {
   RefreshControl,
   Linking,
   Platform,
-  Dimensions
+  Dimensions,
+  TouchableOpacity
 } from 'react-native';
 import {
   Text,
@@ -355,9 +356,9 @@ const CreditPurchaseScreen = () => {
 
         {packagesData.packages.map((pkg) => (
           <CreditPackageCardModern
-            key={pkg.id}
+            key={pkg._id || pkg.id}
             package={pkg}
-            isSelected={selectedPackage?.id === pkg.id}
+            isSelected={(selectedPackage?._id || selectedPackage?.id) === (pkg._id || pkg.id)}
             onSelect={() => handlePackageSelect(pkg)}
           />
         ))}
@@ -390,12 +391,30 @@ const CreditPurchaseScreen = () => {
       >
         <View style={styles.headerContent}>
           <View style={styles.headerTop}>
-            <IconButton
-              icon="arrow-left"
-              iconColor="white"
-              size={24}
-              onPress={() => navigation.goBack()}
-            />
+            <TouchableOpacity
+              onPress={() => {
+                if (navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  try {
+                    navigation.navigate('UserProfileMain');
+                  } catch (e) {
+                    try {
+                      navigation.navigate('HomeTab');
+                    } catch (err) {
+                      console.warn('Fallback navigation failed:', err);
+                    }
+                  }
+                }
+              }}
+              style={{ padding: 10, marginLeft: -10 }}
+            >
+              <MaterialCommunityIcons
+                name="arrow-left"
+                color="white"
+                size={28}
+              />
+            </TouchableOpacity>
             <Text style={styles.headerTitle}>Purchase Credits</Text>
             <View style={styles.headerSpacer} />
           </View>

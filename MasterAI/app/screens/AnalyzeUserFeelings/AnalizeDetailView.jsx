@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Image, Dimensions, Animated } from 'react-native';
+import { View, StyleSheet, Image, Dimensions, Animated, Platform } from 'react-native';
 import { Text, useTheme, Button, IconButton } from 'react-native-paper';
 import { responsiveHeight, responsiveWidth } from '../../themes';
 import Header from '../../Components/header/Header';
 import ViewShot from 'react-native-view-shot';
-import { useInterstitialAd } from 'react-native-google-mobile-ads';
+import useInterstitialAd from '../../hooks/useInterstitialAd';
 import { LinearGradient } from 'expo-linear-gradient';
 import Share from 'react-native-share';
 import apiconstant from '../../Constant/apiconstant';
@@ -13,6 +13,7 @@ const { width, height } = Dimensions.get('window');
 const AnalizeDetailView = ({ route }) => {
   const { data } = route.params;
   const viewShotRef = useRef();
+  const interstitialShownRef = useRef(false);
 
   console.log('data2', data?.data?.sentiment);
   const theme = useTheme();
@@ -128,26 +129,15 @@ const AnalizeDetailView = ({ route }) => {
     Animated.stagger(200, animations).start();
   }, []);
 
-  const {
-    load,
-    show,
-    error: addError,
-    isLoaded,
-    isClicked,
-    isClosed,
-    isOpened,
-    revenue,
-  } = useInterstitialAd('ca-app-pub-4304822949261068/9793325693');
-  useEffect(() => {
-    load();
-  }, [load]);
+  const { showAd, isLoaded } = useInterstitialAd();
 
   useEffect(() => {
-    if (isLoaded) {
+    if (isLoaded && !interstitialShownRef.current) {
+      interstitialShownRef.current = true;
       console.log(`${Platform.OS} interstitial ad loaded`);
-      show();
+      showAd();
     }
-  }, [isLoaded]);
+  }, [isLoaded, showAd]);
 
   const renderEmojis = () => {
     const emojis = data?.data?.sentiment?.includes('positive')

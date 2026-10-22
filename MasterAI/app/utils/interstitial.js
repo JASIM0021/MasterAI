@@ -1,5 +1,6 @@
 import { InterstitialAd, AdEventType } from 'react-native-google-mobile-ads';
 import { getAdUnit } from '../config/admobConfig';
+import { canRequestAds } from '../service/adMobRuntime';
 
 // Show an interstitial after every Nth successful export so free tools
 // earn ad revenue without annoying users.
@@ -11,6 +12,7 @@ let loading = false;
 let exportCount = 0;
 
 const load = () => {
+  if (!canRequestAds()) return;
   if (loading || loaded) return;
   const unitId = getAdUnit('interstitial');
   if (!unitId) return;
@@ -21,9 +23,10 @@ const load = () => {
     loaded = true;
     loading = false;
   });
-  ad.addAdEventListener(AdEventType.ERROR, () => {
+  ad.addAdEventListener(AdEventType.ERROR, error => {
     loaded = false;
     loading = false;
+    console.warn(`[AdMob] Export interstitial load failed (${error?.code || 'unknown'}):`, error?.message || error);
   });
   ad.addAdEventListener(AdEventType.CLOSED, () => {
     loaded = false;

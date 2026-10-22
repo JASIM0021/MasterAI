@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { View, StyleSheet, Platform } from 'react-native';
 import { BannerAd, BannerAdSize } from 'react-native-google-mobile-ads';
 import { BANNER_AD_UNIT } from '../../config/admobConfig';
+import { canRequestAds } from '../../service/adMobRuntime';
 
 /**
  * AdBanner — drop-in banner ad component.
@@ -18,6 +19,8 @@ const AdBanner = ({ size = BannerAdSize.ANCHORED_ADAPTIVE_BANNER, style, collaps
     ? { networkExtras: { collapsible: 'bottom' } }
     : {};
 
+  if (!canRequestAds()) return null;
+
   return (
     <View style={[styles.container, !loaded && styles.hidden, style]}>
       <BannerAd
@@ -26,7 +29,10 @@ const AdBanner = ({ size = BannerAdSize.ANCHORED_ADAPTIVE_BANNER, style, collaps
         size={Platform.OS === 'web' ? 'ANCHORED_ADAPTIVE_BANNER' : size}
         requestOptions={requestOptions}
         onAdLoaded={() => setLoaded(true)}
-        onAdFailedToLoad={() => setLoaded(false)}
+        onAdFailedToLoad={error => {
+          setLoaded(false);
+          console.warn(`[AdMob] Banner load failed (${error?.code || 'unknown'}):`, error?.message || error);
+        }}
         onPaid={event => {
           if (__DEV__) console.log(`[AdBanner] Paid: ${event.value} ${event.currency}`);
         }}

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet, Animated } from 'react-native';
 import { tokenManager } from '../utils/tokenManager';
 import { RNPushService } from '../service/notificationService';
-// App open ad service removed per user request
+// App open ads are initialized from the root after consent and SDK initialization.
 import Logger, { perf } from '../utils/logger';
 
 // Initialization phases
@@ -65,18 +65,6 @@ const AppBootstrap = ({ children, onInitializationComplete }) => {
         RNPushService.initializeAsync().catch(err => {
           Logger.warn('Push service will retry later:', err);
         }),
-
-        // // App Open Ad service - non-blocking
-        // (() => {
-        //   try {
-        //     const appOpenAdService = getAppOpenAdService();
-        //     appOpenAdService.initAsync();
-        //     return Promise.resolve();
-        //   } catch (err) {
-        //     Logger.warn('App Open Ad service will retry later:', err);
-        //     return Promise.resolve();
-        //   }
-        // })(),
 
         // Other background initializations can go here
         // e.g., analytics, crash reporting, etc.

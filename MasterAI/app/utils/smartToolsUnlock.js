@@ -5,6 +5,7 @@ import {
   AdEventType,
 } from 'react-native-google-mobile-ads';
 import { getAdUnit } from '../config/admobConfig';
+import { canRequestAds } from '../service/adMobRuntime';
 
 // Watching one rewarded ad unlocks the free tools' limits for 24 hours.
 // Purely on-device: no server call and no credits involved.
@@ -66,6 +67,11 @@ export const recordResize = async () => {
  */
 export const showRewardedAd = () =>
   new Promise(resolve => {
+    if (!canRequestAds()) {
+      resolve({ earned: false, failed: true });
+      return;
+    }
+
     const unitId = getAdUnit('rewarded');
     if (!unitId) {
       resolve({ earned: false, failed: true });
@@ -95,7 +101,10 @@ export const showRewardedAd = () =>
         earned = true;
       }),
       ad.addAdEventListener(AdEventType.CLOSED, () => finish(false)),
-      ad.addAdEventListener(AdEventType.ERROR, () => finish(true)),
+      ad.addAdEventListener(AdEventType.ERROR, error => {
+        console.warn(`[AdMob] Smart tools rewarded load failed (${error?.code || 'unknown'}):`, error?.message || error);
+        finish(true);
+      }),
     );
 
     loadTimer = setTimeout(() => finish(true), AD_LOAD_TIMEOUT_MS);
