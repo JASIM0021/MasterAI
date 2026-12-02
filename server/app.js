@@ -17,6 +17,7 @@ const keyRateLimiter = require('./src/middleware/rateLimitMiddleware');
 const { default: mongoose } = require('mongoose');
 const { default: helmet } = require('helmet');
 const creditResetService = require('./services/creditResetService');
+const { refreshAllNiches } = require('./services/reelIngestionService');
 const { authRoutes } = require('./routes/auth');
 const { pushRouter } = require('./routes/notifications');
 const razorpayRouter = require('./routes/razorpay');
@@ -121,6 +122,7 @@ app.use('/api/fcm',pushRouter)
   app.use('/api/approval', require('./routes/approval'));
   app.use('/api/credits', require('./routes/credits'));
   app.use('/api/videos', require('./routes/videos'));
+  app.use('/api/reels', require('./routes/reels'));
 
   // Other routes (API key required)
   app.use('/api', FileRouter);
@@ -144,6 +146,13 @@ app.use('/api/fcm',pushRouter)
         });
       });
       console.log('Uploads folder cleared');
+    });
+  });
+
+  // Refresh Tier 1 Study Reels inventory every 6 hours (0 YouTube API quota)
+  cron.schedule('0 */6 * * *', () => {
+    refreshAllNiches({ onlyIfLow: false }).catch(err => {
+      console.error('Study Reels RSS refresh error:', err.message);
     });
   });
 
